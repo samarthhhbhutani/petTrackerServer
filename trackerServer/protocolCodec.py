@@ -32,6 +32,7 @@ class Opcode:
     DISABLE_LBS = 0x33
     POWER_SCHEDULE = 0x34
     SOS_NUMBER = 0x41
+    GPS_OFF_WINDOW = 0x46
     LOGIN_REJECTED = 0x44
     RESTART = 0x48
     FIND_DEVICE = 0x49
@@ -535,6 +536,21 @@ def buildVibrationAlarm(enabled: bool, level: int = 1) -> bytes:
     return buildFrame(Opcode.VIBRATION_ALARM_OFF)
 
 
+def buildGpsSwitch(enabled: bool, reportIntervalSeconds: int) -> bytes:
+    """Push the 0x57 settings unasked to switch GPS on or off. It is a full settings sync, so it also carries
+    the report interval and keeps the step counter on. The login sync turns GPS back on after a reboot."""
+    return buildSettingsReply(reportIntervalSeconds, gpsEnabled=enabled)
+
+
+def buildGpsOffWindow(enabled: bool, startTime: str = "0000", endTime: str = "0000") -> bytes:
+    """0x46: GPS off from startTime to endTime (device local HHMM, BCD). The document's example uses length 05 = payload."""
+    for clockTime in (startTime, endTime):
+        if len(clockTime) != 4 or not clockTime.isdigit() or int(clockTime[:2]) > 23 or int(clockTime[2:]) > 59:
+            raise ProtocolError(f"time must be HHMM, got {clockTime!r}")
+    payload = bytes([1 if enabled else 0]) + bytes.fromhex(startTime) + bytes.fromhex(endTime)
+    return buildFrame(Opcode.GPS_OFF_WINDOW, payload, lengthByte=len(payload))
+
+
 def buildDisableLbs(disabled: bool) -> bytes:
     return buildFrame(Opcode.DISABLE_LBS, bytes([1 if disabled else 0]))
 
@@ -567,6 +583,10 @@ COMMAND_BUILDERS = {
     "shutdown": lambda arguments: buildShutdown(),
     "ledSwitch": lambda arguments: buildLedSwitch(bool(arguments.get("enabled", True))),
     "vibrationAlarm": lambda arguments: buildVibrationAlarm(bool(arguments.get("enabled", True)), int(arguments.get("level", 1))),
+    "setGpsEnabled": lambda arguments: buildGpsSwitch(bool(arguments["enabled"]), int(arguments["reportIntervalSeconds"])),
+    "setGpsOffWindow": lambda arguments: buildGpsOffWindow(bool(arguments.get("enabled", True)),
+                                                           str(arguments.get("startTime", "0000")),
+                                                           str(arguments.get("endTime", "0000"))),
     "disableLbs": lambda arguments: buildDisableLbs(bool(arguments.get("disabled", True))),
     "overspeedLimit": lambda arguments: buildOverspeedLimit(int(arguments["kmh"])),
     "setServerAddress": lambda arguments: buildServerAddress(str(arguments["ipv4"]), int(arguments["port"])),

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import mimetypes
+from typing import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -116,8 +117,15 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
             commandId = store.queueCommand(imei, name, arguments)
         finally:
             store.close()
-        self.sendJson({"id": commandId, "imei": imei, "name": name, "arguments": arguments,
-                       "note": "sent on the device's next packet"}, status=202)
+        sentNow = False
+        if self.server.sendPendingCommandsNow is not None:
+            try:
+                sentNow = self.server.sendPendingCommandsNow(imei) > 0
+            except Exception as error:  # the command stays queued and goes out on the device's next packet
+                logger.warning("%s immediate send failed, left queued: %s", imei, error)
+        self.sendJson({"id": commandId, "imei": imei, "name": name, "arguments": arguments, "sentNow": sentNow,
+                       "note": "sent over the live connection" if sentNow else "tracker offline; sent on its next packet"},
+                      status=200 if sentNow else 202)
 
     def do_DELETE(self) -> None:
         if not self.isAuthorized():
@@ -145,8 +153,13 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
             directory, relativePath = DASHBOARD_DIRECTORY, urlPath
         relativePath = relativePath.strip("/") or "index.html"
         filePath = (directory / relativePath).resolve()
-        if directory.resolve() not in filePath.parents or not filePath.is_file():
+        if directory.resolve() not in filePath.parents:
             return self.sendJson({"error": "not found"}, status=404)
+        if not filePath.is_file():
+            if directory is MOBILE_WEB_DIRECTORY and not filePath.suffix:
+                filePath = directory / "index.html"  # app routes such as /Map reload as the single page
+            else:
+                return self.sendJson({"error": "not found"}, status=404)
         contentType, _ = mimetypes.guess_type(filePath.name)
         if contentType is None:
             contentType = "application/octet-stream"
@@ -182,16 +195,17 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
 class TrackerApiServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port: int, databasePath: str, apiToken: str) -> None:
+    def __init__(self, port: int, databasePath: str, apiToken: str, sendPendingCommandsNow: Callable[[str], int] | None = None) -> None:
         super().__init__(("0.0.0.0", port), TrackerApiHandler)
         self.databasePath = databasePath
         self.apiToken = apiToken
+        self.sendPendingCommandsNow = sendPendingCommandsNow  # returns how many queued commands went out on the live TCP connection
 
     def openStore(self) -> DeviceStore:
         return DeviceStore(self.databasePath)
 
 
-def startHttpApi(port: int, databasePath: str, apiToken: str) -> None:
-    server = TrackerApiServer(port, databasePath, apiToken)
+def startHttpApi(port: int, databasePath: str, apiToken: str, sendPendingCommandsNow: Callable[[str], int] | None = None) -> None:
+    server = TrackerApiServer(port, databasePath, apiToken, sendPendingCommandsNow)
     logger.info("HTTP API listening on 0.0.0.0:%d (auth %s)", port, "on" if apiToken else "off")
     server.serve_forever()

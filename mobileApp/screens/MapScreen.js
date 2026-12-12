@@ -7,7 +7,7 @@ import { notify } from '../src/notify';
 import { ago } from '../src/adapt';
 
 const RADII = [100, 200, 500];
-const QUEUED = 'Queued. The tracker picks it up at its next check-in, usually within a couple of minutes.';
+const QUEUED = 'Sent. If the tracker is offline it gets it at its next check-in.';
 
 const Chip = ({ label, active, onPress }) => (
   <TouchableOpacity onPress={onPress} style={[styles.chip, active && styles.chipOn]}>

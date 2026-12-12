@@ -75,7 +75,52 @@ class StaticFileTests(unittest.TestCase):
         expectedMarker = b"_expo" if (httpApi.MOBILE_WEB_DIRECTORY / "index.html").is_file() else b"Paws"
         self.assertIn(expectedMarker, response.read())
 
+    def testAppRoutesReloadAsTheSinglePage(self) -> None:
+        from trackerServer import httpApi
+        if not (httpApi.MOBILE_WEB_DIRECTORY / "index.html").is_file():
+            self.skipTest("mobile web build not present")
+        response = self.get("/Map")
+        self.assertEqual(response.status, 200)
+        self.assertIn(b"_expo", response.read())
+        self.assertEqual(self.get("/missing.js").status, 404)
+
     def testPathTraversalAndMissingFilesAre404(self) -> None:
         self.assertEqual(self.get("/dashboard/../httpApi.py").status, 404)
         self.assertEqual(self.get("/..%2F..%2Fetc%2Fpasswd").status, 404)
         self.assertEqual(self.get("/dashboard/nothing.js").status, 404)
+
+
+class ImmediateCommandSendTests(unittest.TestCase):
+    def startServer(self, sendPendingCommandsNow):
+        self.tempDirectory = tempfile.TemporaryDirectory()
+        self.server = TrackerApiServer(0, str(Path(self.tempDirectory.name) / "t.sqlite"), "", sendPendingCommandsNow)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        from trackerServer.deviceStore import DeviceStore
+        store = DeviceStore(self.server.databasePath)
+        store.recordLogin("123456789012345", 30)
+        store.close()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.tempDirectory.cleanup()
+
+    def postCommand(self):
+        body = json.dumps({"name": "findDevice", "arguments": {"enabled": True}}).encode()
+        request = urllib.request.Request(f"http://127.0.0.1:{self.port}/devices/123456789012345/commands", data=body,
+                                         method="POST", headers={"Content-Type": "application/json"})
+        response = urllib.request.urlopen(request, timeout=5)
+        return response.status, json.loads(response.read())
+
+    def testConnectedDeviceGetsTheCommandAtOnce(self) -> None:
+        asked = []
+        self.startServer(lambda imei: asked.append(imei) or 1)
+        status, payload = self.postCommand()
+        self.assertEqual((status, payload["sentNow"], asked), (200, True, ["123456789012345"]))
+
+    def testOfflineDeviceLeavesTheCommandQueued(self) -> None:
+        self.startServer(lambda imei: 0)
+        status, payload = self.postCommand()
+        self.assertEqual((status, payload["sentNow"]), (202, False))
+        self.assertIn("next packet", payload["note"])

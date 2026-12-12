@@ -153,9 +153,9 @@ section 10 for the options.
 ## 6. Runtime and configuration
 
 `python -m trackerServer.server` starts the asyncio TCP listener and the HTTP API in a daemon
-thread. Per connection, a `DeviceSession` tracks the IMEI after login; every inbound frame is handled,
-replies are written, then any pending commands for that IMEI are encoded and sent (bad commands are
-marked failed, never sent).
+thread. Per connection, a `DeviceSession` tracks the IMEI after login and is registered in `liveSessions`; every
+inbound frame is handled, replies are written, then any pending commands for that IMEI are flushed (bad
+commands are marked failed, never sent). The HTTP API calls the same flush right after queueing.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -184,8 +184,9 @@ GET    /commands                        command names
 GET    /, /index.html, /app.js, /styles.css   dashboard (always public)
 ```
 
-Commands are queued and go out on the device's next inbound frame, so latency equals the report
-interval.
+Commands are written to the device's open TCP connection immediately (the HTTP thread hands them to
+the asyncio loop with `run_coroutine_threadsafe`); if the device is offline they stay queued and go out on
+its next inbound frame.
 
 ## 8. Web front ends
 

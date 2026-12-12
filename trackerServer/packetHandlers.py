@@ -55,7 +55,8 @@ def handleFrame(frame: Frame, session: DeviceSession, store: DeviceStore, settin
         if frame.opcode == Opcode.TIME_SYNC:
             return [codec.buildTimeSyncReply(datetime.now(timezone.utc))]
         if frame.opcode == Opcode.SETTINGS_SYNC:
-            return [codec.buildSettingsReply(settings.reportIntervalSeconds)]
+            reportIntervalSeconds = store.findLastSentReportInterval(session.imei) or settings.reportIntervalSeconds
+            return [codec.buildSettingsReply(reportIntervalSeconds)]
         if frame.opcode == Opcode.DAILY_STEPS:
             return handleDailySteps(frame, session, store)
         if frame.opcode == Opcode.ICCID:

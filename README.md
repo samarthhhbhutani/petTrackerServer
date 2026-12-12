@@ -88,8 +88,8 @@ DELETE /devices/<imei>                       remove the device and all its rows
 GET  /commands                               list of command names
 ```
 
-Commands are queued and written to the device on its next packet (heartbeats arrive every few
-minutes at most). Names: `locateNow` (`includeGps`), `requestSteps` (`intervalMinutes`, 0 = once,
+Commands go out immediately over the tracker's open TCP connection (`sentNow: true`, HTTP 200); if it is
+offline they are queued and written on its next packet (HTTP 202). Names: `locateNow` (`includeGps`), `requestSteps` (`intervalMinutes`, 0 = once,
 N = also push every N minutes), `setReportInterval` (`seconds` 10..7200),
 `setStatusInterval` (`minutes`), `setHeartbeatInterval` (`seconds` 20..600), `findDevice` (`enabled`),
 `restart`, `shutdown`, `ledSwitch` (`enabled`), `vibrationAlarm` (`enabled`, `level`), `disableLbs`

@@ -177,6 +177,23 @@ class CommandTests(unittest.TestCase):
         with self.assertRaises(codec.ProtocolError):
             codec.encodeCommand("noSuchCommand", {})
 
+    def test_gpsSwitchIsSettingsPushWithGpsBit(self):
+        gpsOff = codec.encodeCommand("setGpsEnabled", {"enabled": False, "reportIntervalSeconds": 120})
+        self.assertEqual(gpsOff[3], codec.Opcode.SETTINGS_SYNC)
+        self.assertEqual(gpsOff[4:7], bytes.fromhex("012002"))  # 120 s BCD, steps on, GPS off
+        gpsOn = codec.encodeCommand("setGpsEnabled", {"enabled": True, "reportIntervalSeconds": 120})
+        self.assertEqual(gpsOn[4:7], bytes.fromhex("012003"))
+        with self.assertRaises(KeyError):
+            codec.encodeCommand("setGpsEnabled", {"enabled": False})
+
+    def test_gpsOffWindowMatchesDocument(self):
+        self.assertEqual(codec.encodeCommand("setGpsOffWindow", {"startTime": "1130", "endTime": "1230"}),
+                         samples.toBytes("7878 05 46 01 1130 1230 0D0A"))
+        self.assertEqual(codec.encodeCommand("setGpsOffWindow", {"enabled": False}),
+                         samples.toBytes("7878 05 46 00 0000 0000 0D0A"))
+        with self.assertRaises(codec.ProtocolError):
+            codec.encodeCommand("setGpsOffWindow", {"startTime": "2460", "endTime": "0000"})
+
 
 if __name__ == "__main__":
     unittest.main()
