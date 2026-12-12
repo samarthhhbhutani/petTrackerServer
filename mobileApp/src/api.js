@@ -27,5 +27,5 @@ export const getPositions = (imei, limit = 400) => call(`/devices/${imei}/positi
 export const getStatus = (imei, limit = 300) => call(`/devices/${imei}/status?limit=${limit}`);
 export const getSteps = (imei, limit = 14) => call(`/devices/${imei}/steps?limit=${limit}`);
 export const getEvents = (imei, limit = 40) => call(`/devices/${imei}/events?limit=${limit}`);
-/** Queues a command. The server sends it to the tracker on the tracker's next check-in (usually within a couple of minutes). */
+/** Sends a command. The server writes it to the tracker's live connection at once, or queues it for the next check-in if offline. */
 export const queueCommand = (imei, name, args = {}) => call(`/devices/${imei}/commands`, { method: 'POST', body: { name, arguments: args } });

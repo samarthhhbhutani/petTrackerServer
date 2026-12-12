@@ -279,6 +279,20 @@ class DeviceStore:
     def markCommandFailed(self, commandId: int, error: str) -> None:
         self.connection.execute("UPDATE pendingCommands SET failedAt = ?, error = ? WHERE id = ?", (utcNowIso(), error, commandId))
 
+    def findLastSentReportInterval(self, imei: str) -> int | None:
+        """The report interval from the newest interval-setting command already sent, so a settings sync
+        (the device asks for one after most logins) repeats it instead of the server-wide default."""
+        row = self.connection.execute(
+            """SELECT argumentsJson FROM pendingCommands
+               WHERE imei = ? AND sentAt IS NOT NULL AND name IN ('setReportInterval', 'setGpsEnabled')
+               ORDER BY id DESC LIMIT 1""",
+            (imei,),
+        ).fetchone()
+        if row is None:
+            return None
+        arguments = json.loads(row["argumentsJson"])
+        return int(arguments.get("seconds", arguments.get("reportIntervalSeconds")))
+
     def listCommands(self, imei: str, limit: int = 50) -> list[dict]:
         rows = self.connection.execute(
             "SELECT * FROM pendingCommands WHERE imei = ? ORDER BY id DESC LIMIT ?", (imei, limit)

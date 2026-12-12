@@ -22,6 +22,18 @@ class DeviceStoreTests(unittest.TestCase):
         self.assertEqual(store.listPositions("111111111111111"), [])
         self.assertIsNotNone(store.getDevice("222222222222222"))
 
+    def test_lastSentReportIntervalIgnoresUnsentAndOtherCommands(self):
+        store = DeviceStore(":memory:")
+        store.recordLogin("111111111111111", 1)
+        self.assertIsNone(store.findLastSentReportInterval("111111111111111"))
+        store.markCommandSent(store.queueCommand("111111111111111", "setReportInterval", {"seconds": 300}))
+        store.markCommandSent(store.queueCommand("111111111111111", "locateNow", {}))
+        store.queueCommand("111111111111111", "setReportInterval", {"seconds": 60})  # queued, not sent yet
+        self.assertEqual(store.findLastSentReportInterval("111111111111111"), 300)
+        store.markCommandSent(store.queueCommand("111111111111111", "setGpsEnabled",
+                                                 {"enabled": False, "reportIntervalSeconds": 600}))
+        self.assertEqual(store.findLastSentReportInterval("111111111111111"), 600)
+
 
 if __name__ == "__main__":
     unittest.main()
