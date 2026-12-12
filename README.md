@@ -52,12 +52,25 @@ Expected sequence in the log: login, firmware string (0xFC), status (0x13), time
 settings (0x57), then GPS (0x11) and WiFi/LBS (0x18) frames. Set `TRACKER_ALLOWED_IMEIS` once you
 know your IMEI; anything else is rejected with the `0x44` reply.
 
-## Web page
+## Web pages
 
-`GET /` serves a single-page app (`trackerServer/webApp/`): today's steps, battery, signal, active minutes,
-a map with the GPS trail (OpenStreetMap tiles, Leaflet), a two-week step chart, a diary of events, and
-buttons for Locate now, Make it beep and the report interval. The page and the API it calls are public
-(no token); anyone with the URL can see the tracker and send it commands.
+- `GET /` serves the PawSense mobile app's web build (`trackerServer/mobileWeb/`, generated from
+  `mobileApp/` with Expo; see [docs/mobileAppGuide.md](docs/mobileAppGuide.md)). In the browser the app
+  talks to the server it was loaded from, so nothing needs configuring. Rebuild after changing the app:
+
+  ```sh
+  cd mobileApp && npm ci && EXPO_PUBLIC_BLOOP_API_URL= npx expo export --platform web --output-dir ../trackerServer/mobileWeb
+  ```
+
+  For a phone build, copy `mobileApp/.env.example` to `.env` and set the server URL.
+- `GET /dashboard/` serves the plain dashboard (`trackerServer/webApp/`): today's steps, battery, signal,
+  active minutes, a map with the GPS trail (OpenStreetMap tiles, Leaflet), a two-week step chart, a diary
+  of events, and buttons for Locate now, Make it beep and the report interval. If the mobile web build is
+  missing, this dashboard is served at `/` instead.
+
+Both pages and the API they call are public (no token); anyone with the URL can see the tracker and send
+it commands. JSON responses carry `Access-Control-Allow-Origin: *` so a build hosted elsewhere can call
+the API too.
 
 ## HTTP API
 
@@ -131,7 +144,11 @@ trackerServer/frameReader.py     stream to frames
 trackerServer/packetHandlers.py  one frame in, storage writes and reply bytes out
 trackerServer/deviceStore.py     SQLite schema and queries
 trackerServer/server.py          asyncio TCP listener, command flushing, config
-trackerServer/httpApi.py         JSON API
+trackerServer/httpApi.py         JSON API, CORS, static files
+trackerServer/webApp/            plain dashboard (served at /dashboard/)
+trackerServer/mobileWeb/         Expo web build of mobileApp (served at /)
+mobileApp/                       PawSense app (Expo / React Native), web and phone
 simulator/replayDevice.py        fake tracker for local testing
 tests/                           unit tests built from the protocol document's examples
+docs/                            project overview, mobile app guide
 ```

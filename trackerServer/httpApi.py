@@ -10,11 +10,16 @@
     GET  /devices/<imei>/commands
     POST /devices/<imei>/commands      {"name": "locateNow", "arguments": {}}
     DELETE /devices/<imei>             remove the device and all its data
+
+Static files: the mobile app's web build (trackerServer/mobileWeb, an `expo export` output) at /,
+and the plain dashboard (trackerServer/webApp) at /dashboard/. If the web build is absent the
+dashboard is served at / instead.
 """
 from __future__ import annotations
 
 import json
 import logging
+import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -24,13 +29,13 @@ from .protocolCodec import COMMAND_BUILDERS, ProtocolError, encodeCommand
 
 logger = logging.getLogger(__name__)
 
-WEB_APP_DIRECTORY = Path(__file__).parent / "webApp"
-STATIC_FILES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/index.html": ("index.html", "text/html; charset=utf-8"),
-    "/app.js": ("app.js", "application/javascript; charset=utf-8"),
-    "/styles.css": ("styles.css", "text/css; charset=utf-8"),
-}
+DASHBOARD_DIRECTORY = Path(__file__).parent / "webApp"
+MOBILE_WEB_DIRECTORY = Path(__file__).parent / "mobileWeb"
+DASHBOARD_URL_PREFIX = "/dashboard"
+API_URL_PREFIXES = ("/devices", "/commands")
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("font/ttf", ".ttf")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 class TrackerApiHandler(BaseHTTPRequestHandler):
@@ -39,10 +44,23 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         logger.debug("%s " + format, self.client_address[0], *args)
 
+    def do_OPTIONS(self) -> None:
+        """CORS preflight, so the mobile app's web build (another origin) can call the API."""
+        self.send_response(204)
+        self.sendCorsHeaders()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def sendCorsHeaders(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+
     def do_GET(self) -> None:
         url = urlparse(self.path)
-        if url.path in STATIC_FILES:
-            return self.sendStaticFile(*STATIC_FILES[url.path])
+        if not url.path.startswith(API_URL_PREFIXES):
+            return self.sendStaticPath(url.path)  # pages are public; every API call they make is checked below
         if not self.isAuthorized():
             return
         query = parse_qs(url.query)
@@ -118,12 +136,28 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
         logger.info("deleted device %s: %s", imei, deleted)
         self.sendJson({"imei": imei, "deleted": deleted})
 
-    def sendStaticFile(self, fileName: str, contentType: str) -> None:
-        body = (WEB_APP_DIRECTORY / fileName).read_bytes()
+    def sendStaticPath(self, urlPath: str) -> None:
+        if urlPath == DASHBOARD_URL_PREFIX or urlPath.startswith(DASHBOARD_URL_PREFIX + "/"):
+            directory, relativePath = DASHBOARD_DIRECTORY, urlPath[len(DASHBOARD_URL_PREFIX):]
+        elif (MOBILE_WEB_DIRECTORY / "index.html").is_file():
+            directory, relativePath = MOBILE_WEB_DIRECTORY, urlPath
+        else:
+            directory, relativePath = DASHBOARD_DIRECTORY, urlPath
+        relativePath = relativePath.strip("/") or "index.html"
+        filePath = (directory / relativePath).resolve()
+        if directory.resolve() not in filePath.parents or not filePath.is_file():
+            return self.sendJson({"error": "not found"}, status=404)
+        contentType, _ = mimetypes.guess_type(filePath.name)
+        if contentType is None:
+            contentType = "application/octet-stream"
+        elif contentType.startswith("text/") or contentType in ("application/javascript", "application/json"):
+            contentType += "; charset=utf-8"
+        body = filePath.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", contentType)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
+        hashedAsset = "/_expo/" in filePath.as_posix() or "/assets/" in filePath.as_posix()
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if hashedAsset else "no-cache")
         self.end_headers()
         self.wfile.write(body)
 
@@ -140,6 +174,7 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.sendCorsHeaders()
         self.end_headers()
         self.wfile.write(body)
 

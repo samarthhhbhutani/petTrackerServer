@@ -107,7 +107,10 @@ async def runServer() -> None:
     stopEvent = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signalNumber in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(signalNumber, stopEvent.set)
+        try:
+            loop.add_signal_handler(signalNumber, stopEvent.set)
+        except NotImplementedError:
+            pass  # Windows event loops cannot install signal handlers; Ctrl+C still stops the process
     serveTask = asyncio.create_task(tcpServer.serve("0.0.0.0", tcpPort))
     await stopEvent.wait()
     logger.info("shutting down")

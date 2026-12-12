@@ -187,7 +187,16 @@ GET    /, /index.html, /app.js, /styles.css   dashboard (always public)
 Commands are queued and go out on the device's next inbound frame, so latency equals the report
 interval.
 
-## 8. Dashboard ("Paws")
+## 8. Web front ends
+
+Two are served by the same process. `/` is the **PawSense mobile app's web build** (`mobileApp/`, Expo
+SDK 54 / React Native 0.81, exported to `trackerServer/mobileWeb/`): Home, Live map, Activity, Rest and
+Profile tabs, polling the API every 10 s (device, positions, events) and 60 s (status, steps). In the
+browser it uses the page's own origin as the API URL, so the public repo carries no deployment URL. The
+same code builds for Android and iOS with `EXPO_PUBLIC_BLOOP_API_URL` set in `mobileApp/.env`. Details
+and gaps (no login, phone-only safe zone, placeholder icons) in `docs/mobileAppGuide.md`.
+
+### Dashboard ("Paws") at /dashboard/
 
 Single page, no build step, served by the same process. Fonts Fraunces and Instrument Sans, warm paper
 palette in oklch. Shows today's steps as the headline, battery with fill bar, signal, active minutes,
