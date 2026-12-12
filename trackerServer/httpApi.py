@@ -145,8 +145,13 @@ class TrackerApiHandler(BaseHTTPRequestHandler):
             directory, relativePath = DASHBOARD_DIRECTORY, urlPath
         relativePath = relativePath.strip("/") or "index.html"
         filePath = (directory / relativePath).resolve()
-        if directory.resolve() not in filePath.parents or not filePath.is_file():
+        if directory.resolve() not in filePath.parents:
             return self.sendJson({"error": "not found"}, status=404)
+        if not filePath.is_file():
+            if directory is MOBILE_WEB_DIRECTORY and not filePath.suffix:
+                filePath = directory / "index.html"  # app routes such as /Map reload as the single page
+            else:
+                return self.sendJson({"error": "not found"}, status=404)
         contentType, _ = mimetypes.guess_type(filePath.name)
         if contentType is None:
             contentType = "application/octet-stream"
