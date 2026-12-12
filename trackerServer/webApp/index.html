@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6efe6">
+<title>Paws · tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..700,0..100&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="masthead">
+  <h1 class="wordmark">Paws</h1>
+  <p class="masthead-sub" id="deviceLine">connecting…</p>
+  <div class="online" id="onlineBadge" aria-live="polite"><span class="dot"></span><span id="onlineText">—</span></div>
+</header>
+
+<main class="layout" id="app" hidden>
+  <section class="today">
+    <p class="eyebrow" id="todayDate">Today</p>
+    <div class="steps">
+      <span class="steps-number" id="stepsToday">—</span>
+      <span class="steps-label">steps</span>
+    </div>
+    <p class="steps-note" id="stepsNote"></p>
+
+    <dl class="vitals">
+      <div class="vital">
+        <dt>Battery</dt>
+        <dd><span id="batteryText">—</span>
+          <span class="battery" aria-hidden="true"><span class="battery-fill" id="batteryFill"></span></span>
+        </dd>
+      </div>
+      <div class="vital"><dt>Signal</dt><dd id="signalText">—</dd></div>
+      <div class="vital"><dt>Active</dt><dd id="activeText">—</dd></div>
+      <div class="vital"><dt>Last heard</dt><dd id="lastSeenText">—</dd></div>
+    </dl>
+
+    <div class="actions">
+      <button class="primary" id="locateButton">Locate now</button>
+      <button id="findButton">Make it beep</button>
+      <label class="interval">Report every
+        <select id="intervalSelect">
+          <option value="60">1 min</option>
+          <option value="120" selected>2 min</option>
+          <option value="300">5 min</option>
+          <option value="600">10 min</option>
+          <option value="1800">30 min</option>
+        </select>
+      </label>
+    </div>
+    <p class="action-note" id="actionNote" aria-live="polite"></p>
+  </section>
+
+  <section class="map-wrap">
+    <div id="map" role="img" aria-label="Map of recent positions"></div>
+    <p class="map-caption" id="mapCaption"></p>
+  </section>
+
+  <section class="history">
+    <h2>Last two weeks</h2>
+    <svg class="chart" id="stepsChart" viewBox="0 0 560 160" preserveAspectRatio="none" role="img" aria-label="Daily steps"></svg>
+    <ol class="days" id="daysList"></ol>
+  </section>
+
+  <section class="events">
+    <h2>Diary</h2>
+    <ol id="eventsList" class="event-list"></ol>
+  </section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/app.js"></script>
+</body>
+</html>
