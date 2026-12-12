@@ -75,6 +75,15 @@ class StaticFileTests(unittest.TestCase):
         expectedMarker = b"_expo" if (httpApi.MOBILE_WEB_DIRECTORY / "index.html").is_file() else b"Paws"
         self.assertIn(expectedMarker, response.read())
 
+    def testAppRoutesReloadAsTheSinglePage(self) -> None:
+        from trackerServer import httpApi
+        if not (httpApi.MOBILE_WEB_DIRECTORY / "index.html").is_file():
+            self.skipTest("mobile web build not present")
+        response = self.get("/Map")
+        self.assertEqual(response.status, 200)
+        self.assertIn(b"_expo", response.read())
+        self.assertEqual(self.get("/missing.js").status, 404)
+
     def testPathTraversalAndMissingFilesAre404(self) -> None:
         self.assertEqual(self.get("/dashboard/../httpApi.py").status, 404)
         self.assertEqual(self.get("/..%2F..%2Fetc%2Fpasswd").status, 404)
